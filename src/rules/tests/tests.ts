@@ -1,5 +1,7 @@
 import { basename } from "node:path";
 
+import { parse as parseToml, type TomlTable } from "smol-toml";
+
 import { getScanFs } from "../../core/fs";
 import type { Rule, ScanFs } from "../../core/types";
 
@@ -73,6 +75,23 @@ function hasExecutableTestContent(content: string): boolean {
   return TEST_MARKERS.some((marker) => marker.test(withoutComments));
 }
 
+function isTomlTable(value: unknown): value is TomlTable {
+  return Object.prototype.toString.call(value) === "[object Object]";
+}
+
+async function hasPytestConfig(fs: ScanFs): Promise<boolean> {
+  if (!fs.files.includes("pyproject.toml")) return false;
+  const content = await fs.readText("pyproject.toml");
+  if (!content) return false;
+
+  try {
+    const { tool } = parseToml(content);
+    return isTomlTable(tool) && isTomlTable(tool.pytest) && isTomlTable(tool.pytest.ini_options);
+  } catch {
+    return false;
+  }
+}
+
 export const testsRule: Rule = {
   id: "tests/present",
   title: "Automated tests",
@@ -91,7 +110,8 @@ export const testsRule: Rule = {
       }
     }
 
-    if (!verifiedTests) {
+    const pytestConfigured = await hasPytestConfig(fs);
+    if (!verifiedTests && !pytestConfigured) {
       const sourceFiles = fs.files.filter(
         (file) => hasSourceExtension(file) && !candidateTestFiles.includes(file),
       );
@@ -104,7 +124,7 @@ export const testsRule: Rule = {
       }
     }
 
-    if (!verifiedTests) {
+    if (!verifiedTests && !pytestConfigured) {
       if (candidateTestFiles.length > 0) {
         return {
           status: "fail",
@@ -131,7 +151,7 @@ export const testsRule: Rule = {
       };
     }
 
-    const scriptWarning = await checkPackageJsonTestScript(fs);
+    const scriptWarning = await checkPackageJsonTestScript(fs, pytestConfigured);
     if (scriptWarning) {
       return {
         status: "warn",
@@ -150,7 +170,10 @@ export const testsRule: Rule = {
   },
 };
 
-async function checkPackageJsonTestScript(fs: ScanFs): Promise<string | undefined> {
+async function checkPackageJsonTestScript(
+  fs: ScanFs,
+  pytestConfigured: boolean,
+): Promise<string | undefined> {
   const rootPkgText = await fs.readText("package.json");
   if (!rootPkgText) return undefined;
 
@@ -174,12 +197,11 @@ async function checkPackageJsonTestScript(fs: ScanFs): Promise<string | undefine
       ([name, cmd]) => name.startsWith("test:") && typeof cmd === "string" && cmd.trim().length > 0,
     );
 
-  if (hasAnyTestScript) return undefined;
+  if (hasAnyTestScript || pytestConfigured) return undefined;
 
   const hasNonNodeTestRunner = await Promise.all([
     fs.pathExists("Cargo.toml"),
     fs.pathExists("go.mod"),
-    fs.pathExists("pyproject.toml"),
     fs.pathExists("pytest.ini"),
     fs.pathExists("Makefile"),
   ]).then((flags) => flags.some(Boolean));

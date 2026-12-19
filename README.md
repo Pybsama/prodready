@@ -161,7 +161,7 @@ The Action runs the standalone `dist/cli.js` bundle on Node 22, posts or updates
 | `build/lockfile`            | Build    |      8 | Dependency lockfiles are committed; allows polyglot repos while warning on duplicate same-ecosystem locks. |
 | `build/ci`                  | Build    |     12 | A CI config exists (GitHub, GitLab, CircleCI, Azure, Bitbucket) and has an active test step.               |
 | `build/dockerignore`        | Build    |      4 | A `.dockerignore` covers every discovered Dockerfile.                                                      |
-| `tests/present`             | Tests    |     16 | Non-empty test cases/annotations exist, and `package.json` (when present) defines a real test script.      |
+| `tests/present`             | Tests    |     16 | Test cases, annotations or `[tool.pytest.ini_options]` in the root `pyproject.toml`. Checks npm test scripts when applicable. |
 | `operate/dockerfile`        | Operate  |      8 | Dockerfiles use multi-stage builds, set a non-root `USER` (not `root` or `0`) in the final stage, and define a `HEALTHCHECK` when a port is `EXPOSE`d. |
 | `security/secrets`          | Security |     12 | No obvious hardcoded secrets; warns when unreadable files make the scan incomplete.                        |
 | `security/dependency-audit` | Security |      8 | CI runs an enforced dependency audit command or official audit action.                                     |

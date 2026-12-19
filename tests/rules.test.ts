@@ -218,6 +218,38 @@ describe("testsRule", () => {
     await expect(testsRule.run({ root })).resolves.toMatchObject({ status: "pass" });
   });
 
+  it("recognizes pytest configuration in the root pyproject.toml", async () => {
+    const root = await makeRepo({
+      "app.py": "print('hello')\n",
+      "pyproject.toml": '[project]\nname = "demo"\n[tool.pytest.ini_options]\ntestpaths = ["qa"]\n',
+    });
+    await expect(testsRule.run({ root })).resolves.toMatchObject({ status: "pass" });
+  });
+
+  it.each([
+    '[project]\nname = "demo"\n',
+    "# [tool.pytest.ini_options]\n",
+    'description = """\n[tool.pytest.ini_options]\n"""\n',
+    "[tool.pytest.ini_options]\naddopts = [",
+    "tool.pytest.ini_options = false\n",
+  ])("ignores pyproject.toml without a valid pytest table (%s)", async (content) => {
+    const root = await makeRepo({ "pyproject.toml": content });
+    await expect(testsRule.run({ root })).resolves.toMatchObject({ status: "fail" });
+  });
+
+  it("ignores pytest configuration in a nested project", async () => {
+    const root = await makeRepo({ "example/pyproject.toml": "[tool.pytest.ini_options]\n" });
+    await expect(testsRule.run({ root })).resolves.toMatchObject({ status: "fail" });
+  });
+
+  it("only accepts pyproject.toml as a test runner when pytest is configured", async () => {
+    const files = { "package.json": "{}", "test_demo.py": "def test_demo(): pass\n" };
+    const metadata = await makeRepo({ ...files, "pyproject.toml": '[project]\nname = "demo"\n' });
+    const pytest = await makeRepo({ ...files, "pyproject.toml": "[tool.pytest.ini_options]\n" });
+    await expect(testsRule.run({ root: metadata })).resolves.toMatchObject({ status: "warn" });
+    await expect(testsRule.run({ root: pytest })).resolves.toMatchObject({ status: "pass" });
+  });
+
   it("fails without test files", async () => {
     const root = await makeRepo({ "src/index.ts": "export const value = 1;\n" });
     await expect(testsRule.run({ root })).resolves.toMatchObject({ status: "fail" });
