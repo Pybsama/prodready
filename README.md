@@ -12,7 +12,7 @@
 
 [npm](https://www.npmjs.com/package/@hearty22/prodready) · [Case study](https://escalantefacundo-portfolio.vercel.app/en/proyectos/prodready) · [GitHub Action](#github-action)
 
-<img src="docs/preview.svg" alt="ProdReady CLI showing a weighted production-readiness score and security findings" width="760" />
+<img src="docs/demo.gif" alt="ProdReady CLI auditing a repository and showing a weighted production-readiness score with fixes" width="760" />
 
 </div>
 
@@ -154,20 +154,20 @@ The Action runs the standalone `dist/cli.js` bundle on Node 22, posts or updates
 
 ## Rules
 
-| Rule                        | Category | Weight | Checks                                                                                                     |
-| --------------------------- | -------- | -----: | ---------------------------------------------------------------------------------------------------------- |
-| `docs/readme`               | Docs     |      8 | `README.md` exists and has content and a heading.                                                          |
-| `docs/license`              | Docs     |      4 | A non-empty license file exists.                                                                           |
-| `build/lockfile`            | Build    |      8 | Dependency lockfiles are committed; allows polyglot repos while warning on duplicate same-ecosystem locks. |
-| `build/ci`                  | Build    |     12 | A CI config exists (GitHub, GitLab, CircleCI, Azure, Bitbucket) and has an active test step.               |
-| `build/dockerignore`        | Build    |      4 | A `.dockerignore` covers every discovered Dockerfile.                                                      |
-| `tests/present`             | Tests    |     16 | Test cases, annotations or `[tool.pytest.ini_options]` in the root `pyproject.toml`. Checks npm test scripts when applicable. |
+| Rule                        | Category | Weight | Checks                                                                                                                                                 |
+| --------------------------- | -------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs/readme`               | Docs     |      8 | `README.md` exists and has content and a heading.                                                                                                      |
+| `docs/license`              | Docs     |      4 | A non-empty license file exists.                                                                                                                       |
+| `build/lockfile`            | Build    |      8 | Dependency lockfiles are committed; allows polyglot repos while warning on duplicate same-ecosystem locks.                                             |
+| `build/ci`                  | Build    |     12 | A CI config exists (GitHub, GitLab, CircleCI, Azure, Bitbucket) and has an active test step.                                                           |
+| `build/dockerignore`        | Build    |      4 | A `.dockerignore` covers every discovered Dockerfile.                                                                                                  |
+| `tests/present`             | Tests    |     16 | Test cases, annotations or `[tool.pytest.ini_options]` in the root `pyproject.toml`. Checks npm test scripts when applicable.                          |
 | `operate/dockerfile`        | Operate  |      8 | Multi-stage builds use a non-root `USER` and an active `HEALTHCHECK` for exposed ports, including inherited settings.                                  |
-| `security/secrets`          | Security |     12 | No obvious hardcoded secrets; warns when unreadable files make the scan incomplete.                        |
-| `security/dependency-audit` | Security |      8 | CI runs an enforced dependency audit command or official audit action.                                     |
-| `security/policy`           | Security |      6 | `SECURITY.md` exists with content.                                                                         |
-| `security/env-files`        | Security |     10 | No committed `.env*` files (allowing `.env.example`/`.sample`); warns on unreadable directories.           |
-| `security/updates`          | Security |      6 | Dependabot or Renovate is configured.                                                                      |
+| `security/secrets`          | Security |     12 | No obvious hardcoded secrets; warns when unreadable files make the scan incomplete.                                                                    |
+| `security/dependency-audit` | Security |      8 | CI runs an enforced dependency audit command or official audit action.                                                                                 |
+| `security/policy`           | Security |      6 | `SECURITY.md` exists with content.                                                                                                                     |
+| `security/env-files`        | Security |     10 | No committed `.env*` files (allowing `.env.example`/`.sample`); warns on unreadable directories.                                                       |
+| `security/updates`          | Security |      6 | Dependabot or Renovate is configured.                                                                                                                  |
 
 ## Scoring
 
