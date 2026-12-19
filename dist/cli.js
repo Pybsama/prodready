@@ -8692,41 +8692,29 @@ var dockerfileRule = {
 function parseDockerStages(content) {
   const instructions = content.split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join("\n").replace(/\\\n/g, " ").split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
   const stages = [];
-  const aliasUsers = /* @__PURE__ */ new Map();
+  const stagesByAlias = /* @__PURE__ */ new Map();
   for (const instruction of instructions) {
     const fromMatch = /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i.exec(instruction);
     if (fromMatch) {
       const baseImage = fromMatch[1];
       const alias = fromMatch[2]?.toLowerCase();
-      const inheritedUser = aliasUsers.has(baseImage.toLowerCase()) ? aliasUsers.get(baseImage.toLowerCase()) : /:nonroot(?:$|@)/i.test(baseImage) ? "nonroot" : void 0;
-      const stage = {
-        baseImage,
-        alias,
-        user: inheritedUser,
+      const parent = stagesByAlias.get(baseImage.toLowerCase());
+      const stage = parent ? { ...parent } : {
+        user: /:nonroot(?:$|@)/i.test(baseImage) ? "nonroot" : void 0,
         exposesPorts: false,
         hasHealthcheck: false
       };
       stages.push(stage);
-      if (alias) aliasUsers.set(alias, stage.user);
+      if (alias) stagesByAlias.set(alias, stage);
       continue;
     }
+    const current = stages.at(-1);
+    if (!current) continue;
     const userMatch = /^USER\s+(\S+)/i.exec(instruction);
-    if (userMatch && stages.length > 0) {
-      const current = stages[stages.length - 1];
-      current.user = userMatch[1];
-      if (current.alias) {
-        aliasUsers.set(current.alias, current.user);
-      }
-    }
-    if (stages.length > 0) {
-      const current = stages[stages.length - 1];
-      if (/^EXPOSE\b/i.test(instruction)) {
-        current.exposesPorts = true;
-      }
-      if (/^HEALTHCHECK\s+(?!NONE\b)/i.test(instruction)) {
-        current.hasHealthcheck = true;
-      }
-    }
+    if (userMatch) current.user = userMatch[1];
+    if (/^EXPOSE\b/i.test(instruction)) current.exposesPorts = true;
+    const healthcheck = /^HEALTHCHECK\s+(\S+)/i.exec(instruction);
+    if (healthcheck) current.hasHealthcheck = healthcheck[1].toUpperCase() !== "NONE";
   }
   return stages;
 }

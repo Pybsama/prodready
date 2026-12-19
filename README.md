@@ -162,7 +162,7 @@ The Action runs the standalone `dist/cli.js` bundle on Node 22, posts or updates
 | `build/ci`                  | Build    |     12 | A CI config exists (GitHub, GitLab, CircleCI, Azure, Bitbucket) and has an active test step.               |
 | `build/dockerignore`        | Build    |      4 | A `.dockerignore` covers every discovered Dockerfile.                                                      |
 | `tests/present`             | Tests    |     16 | Test cases, annotations or `[tool.pytest.ini_options]` in the root `pyproject.toml`. Checks npm test scripts when applicable. |
-| `operate/dockerfile`        | Operate  |      8 | Dockerfiles use multi-stage builds, set a non-root `USER` (not `root` or `0`) in the final stage, and define a `HEALTHCHECK` when a port is `EXPOSE`d. |
+| `operate/dockerfile`        | Operate  |      8 | Multi-stage builds use a non-root `USER` and an active `HEALTHCHECK` for exposed ports, including inherited settings.                                  |
 | `security/secrets`          | Security |     12 | No obvious hardcoded secrets; warns when unreadable files make the scan incomplete.                        |
 | `security/dependency-audit` | Security |      8 | CI runs an enforced dependency audit command or official audit action.                                     |
 | `security/policy`           | Security |      6 | `SECURITY.md` exists with content.                                                                         |

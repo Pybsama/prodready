@@ -3,8 +3,6 @@ import type { Finding, Rule } from "../../core/types";
 import { findDockerfiles } from "../shared/docker";
 
 interface DockerStage {
-  baseImage: string;
-  alias?: string;
   user?: string;
   exposesPorts: boolean;
   hasHealthcheck: boolean;
@@ -100,49 +98,37 @@ function parseDockerStages(content: string): DockerStage[] {
     .filter((line) => line.length > 0);
 
   const stages: DockerStage[] = [];
-  const aliasUsers = new Map<string, string | undefined>();
+  const stagesByAlias = new Map<string, DockerStage>();
 
   for (const instruction of instructions) {
     const fromMatch = /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i.exec(instruction);
     if (fromMatch) {
       const baseImage = fromMatch[1]!;
       const alias = fromMatch[2]?.toLowerCase();
-      const inheritedUser = aliasUsers.has(baseImage.toLowerCase())
-        ? aliasUsers.get(baseImage.toLowerCase())
-        : /:nonroot(?:$|@)/i.test(baseImage)
-          ? "nonroot"
-          : undefined;
-
-      const stage: DockerStage = {
-        baseImage,
-        alias,
-        user: inheritedUser,
-        exposesPorts: false,
-        hasHealthcheck: false,
-      };
+      const parent = stagesByAlias.get(baseImage.toLowerCase());
+      // Copy the config so overrides in one child don't change the base for later stages.
+      const stage: DockerStage = parent
+        ? { ...parent }
+        : {
+            user: /:nonroot(?:$|@)/i.test(baseImage) ? "nonroot" : undefined,
+            exposesPorts: false,
+            hasHealthcheck: false,
+          };
       stages.push(stage);
-      if (alias) aliasUsers.set(alias, stage.user);
+      if (alias) stagesByAlias.set(alias, stage);
       continue;
     }
 
-    const userMatch = /^USER\s+(\S+)/i.exec(instruction);
-    if (userMatch && stages.length > 0) {
-      const current = stages[stages.length - 1]!;
-      current.user = userMatch[1]!;
-      if (current.alias) {
-        aliasUsers.set(current.alias, current.user);
-      }
-    }
+    const current = stages.at(-1);
+    if (!current) continue;
 
-    if (stages.length > 0) {
-      const current = stages[stages.length - 1]!;
-      if (/^EXPOSE\b/i.test(instruction)) {
-        current.exposesPorts = true;
-      }
-      if (/^HEALTHCHECK\s+(?!NONE\b)/i.test(instruction)) {
-        current.hasHealthcheck = true;
-      }
-    }
+    const userMatch = /^USER\s+(\S+)/i.exec(instruction);
+    if (userMatch) current.user = userMatch[1]!;
+
+    if (/^EXPOSE\b/i.test(instruction)) current.exposesPorts = true;
+
+    const healthcheck = /^HEALTHCHECK\s+(\S+)/i.exec(instruction);
+    if (healthcheck) current.hasHealthcheck = healthcheck[1]!.toUpperCase() !== "NONE";
   }
 
   return stages;

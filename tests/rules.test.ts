@@ -354,6 +354,56 @@ describe("dockerfileRule", () => {
     });
   });
 
+  it("warns when HEALTHCHECK NONE disables an earlier check in the final stage", async () => {
+    const root = await makeRepo({
+      Dockerfile: [
+        "FROM node:22 AS build",
+        "FROM node:22",
+        "USER node",
+        "EXPOSE 3000",
+        "HEALTHCHECK CMD node check.js",
+        "healthcheck   none",
+      ].join("\n"),
+    });
+    await expect(dockerfileRule.run({ root })).resolves.toMatchObject({
+      status: "warn",
+      findings: [expect.objectContaining({ message: expect.stringMatching(/HEALTHCHECK/) })],
+    });
+  });
+
+  it("warns when a stage disables its inherited check but keeps the exposed port", async () => {
+    const root = await makeRepo({
+      Dockerfile: [
+        "FROM node:22 AS base",
+        "USER node",
+        "EXPOSE 3000",
+        "HEALTHCHECK CMD node check.js",
+        "FROM base AS runtime",
+        "HEALTHCHECK NONE",
+        "FROM runtime",
+      ].join("\n"),
+    });
+    await expect(dockerfileRule.run({ root })).resolves.toMatchObject({
+      status: "warn",
+      findings: [expect.objectContaining({ message: expect.stringMatching(/HEALTHCHECK/) })],
+    });
+  });
+
+  it("inherits the base check even if a sibling stage disables it", async () => {
+    const root = await makeRepo({
+      Dockerfile: [
+        "FROM node:22 AS base",
+        "USER node",
+        "HEALTHCHECK CMD node check.js",
+        "FROM base AS build",
+        "HEALTHCHECK NONE",
+        "FROM base",
+        "EXPOSE 3000",
+      ].join("\n"),
+    });
+    await expect(dockerfileRule.run({ root })).resolves.toEqual({ status: "pass", findings: [] });
+  });
+
   it("ignores EXPOSE in an earlier build stage when the final stage has no EXPOSE", async () => {
     const root = await makeRepo({
       Dockerfile: [
